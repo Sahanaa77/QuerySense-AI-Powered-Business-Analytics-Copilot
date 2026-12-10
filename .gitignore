@@ -1,16 +1,25 @@
-# Python environment
+﻿# Python environment
 .venv/
 
 # Python generated files
 __pycache__/
 *.py[cod]
+.pytest_cache/
 
 # Secrets
-.env
+.env*
+!.env.example
 .streamlit/secrets.toml
 
-# Dataset files - do not upload raw data
+# Dataset files
 data/
+
+# Evaluation output files
+evaluation/*.csv
+
+# Local analytical databases
+*.duckdb
+*.duckdb.wal
 
 # Notebook-generated checkpoints
 .ipynb_checkpoints/

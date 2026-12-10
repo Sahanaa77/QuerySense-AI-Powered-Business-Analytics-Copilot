@@ -1,0 +1,13 @@
+
+GROUND_TRUTH = {
+    "order_status_counts": {
+        "delivered": 96478,
+        "shipped": 1107,
+        "canceled": 625,
+        "unavailable": 609,
+        "invoiced": 314,
+        "processing": 301,
+        "created": 5,
+        "approved": 2,
+    }
+}

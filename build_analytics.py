@@ -6,10 +6,70 @@ BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data" / "processed"
 
 OUTPUT_FILE = DATA_DIR / "order_analytics.csv"
+CATEGORY_OUTPUT_FILE = DATA_DIR / "category_analytics.csv"
 
 
 def load_csv(filename):
     return pd.read_csv(DATA_DIR / filename)
+
+
+def build_category_analytics(items: pd.DataFrame, products: pd.DataFrame) -> pd.DataFrame:
+    """Aggregate item-level sales to one row per translated product category."""
+    product_lookup = products[
+        ["product_id", "product_category_name", "product_category_english"]
+    ].copy()
+
+    product_lookup["product_category_name"] = (
+        product_lookup["product_category_name"].fillna("unknown")
+    )
+    product_lookup["product_category"] = (
+        product_lookup["product_category_english"]
+        .fillna(product_lookup["product_category_name"])
+        .fillna("unknown")
+    )
+
+    merged = items.merge(
+        product_lookup[["product_id", "product_category", "product_category_name"]],
+        on="product_id",
+        how="left",
+        validate="many_to_one",
+    )
+
+    merged["product_category_name"] = merged["product_category_name"].fillna(
+        "unknown"
+    )
+    merged["product_category"] = merged["product_category"].fillna("unknown")
+
+    category_analytics = (
+        merged.groupby("product_category", as_index=False)
+        .agg(
+            product_category_name=("product_category_name", "first"),
+            item_count=("order_item_id", "count"),
+            order_count=("order_id", "nunique"),
+            unique_products=("product_id", "nunique"),
+            unique_sellers=("seller_id", "nunique"),
+            item_revenue=("price", "sum"),
+            total_freight=("freight_value", "sum"),
+            average_item_price=("price", "mean"),
+            average_freight=("freight_value", "mean"),
+        )
+    )
+
+    total_revenue = float(category_analytics["item_revenue"].sum())
+    if total_revenue > 0:
+        category_analytics["revenue_share_pct"] = (
+            category_analytics["item_revenue"] / total_revenue
+        ) * 100.0
+    else:
+        category_analytics["revenue_share_pct"] = 0.0
+
+    category_analytics = category_analytics.sort_values(
+        by=["item_revenue", "product_category"],
+        ascending=[False, True],
+        kind="mergesort",
+    ).reset_index(drop=True)
+
+    return category_analytics
 
 
 def main():
@@ -21,6 +81,7 @@ def main():
     items = load_csv("order_items.csv")
     payments = load_csv("order_payments.csv")
     reviews = load_csv("order_reviews.csv")
+    products = load_csv("products.csv")
 
     # 2. Aggregate item-level data to one row per order
     item_summary = (
@@ -120,6 +181,25 @@ def main():
     print(analytics["delivery_outcome"].value_counts().to_string())
 
     print("\nSaved:", OUTPUT_FILE)
+
+    # 10. Build and validate category-level analytics
+    category_analytics = build_category_analytics(items, products)
+    category_analytics.to_csv(CATEGORY_OUTPUT_FILE, index=False)
+
+    print(f"\nCategory rows: {len(category_analytics):,}")
+    print(
+        "Duplicate categories: "
+        f"{category_analytics['product_category'].duplicated().sum():,}"
+    )
+    print(
+        "Category item revenue matches order_items: "
+        f"{abs(category_analytics['item_revenue'].sum() - items['price'].sum()) < 0.01}"
+    )
+    print(
+        "Category freight matches order_items: "
+        f"{abs(category_analytics['total_freight'].sum() - items['freight_value'].sum()) < 0.01}"
+    )
+    print("Saved:", CATEGORY_OUTPUT_FILE)
     print("\n========== ANALYTICS BUILD COMPLETE ==========")
 
 

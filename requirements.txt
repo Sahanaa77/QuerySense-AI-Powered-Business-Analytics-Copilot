@@ -1,6 +1,9 @@
+
 pandas
 duckdb
 streamlit
 plotly
 sqlglot
 jupyter
+python-dotenv
+google-genai
