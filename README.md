@@ -1,8 +1,25 @@
 ﻿# QuerySense – AI-Powered Business Analytics Copilot
 
+<div align="center">
+
+![QuerySense Banner](images/querysense-banner.png)
+
+</div>
+
 QuerySense is a generative AI-powered business analytics copilot that converts natural-language questions into SQL queries and presents data-driven results, interactive visualizations, and evidence-grounded business insights.
 
 Built using Python and the Brazilian Olist E-Commerce dataset, QuerySense makes business analytics more accessible to users without SQL expertise.
+
+## Project Highlights
+
+- **~99K orders:** Brazilian Olist e-commerce dataset.
+- **Natural Language to SQL:** Convert business questions into SQL.
+- **AI Planning:** Plan analytical queries before generation.
+- **SQL Safety:** Validate generated SQL using SQLGlot.
+- **DuckDB:** Execute analytical queries efficiently.
+- **Interactive Charts:** Generate visualizations using Plotly.
+- **Business Insights:** Present findings grounded in query results.
+- **Evaluation:** 18/18 local reference questions passing.
 
 ## Key Features
 
