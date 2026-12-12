@@ -24,7 +24,7 @@ client = (
 )
 
 EXPOSED_TABLE = "order_analytics"
-EXPOSED_TABLES = ("order_analytics", "category_analytics")
+EXPOSED_TABLES = ("order_analytics", "category_analytics", "category_monthly_analytics")
 EXPOSED_TABLE_COLUMNS = {
     table: frozenset(ALLOWED_TABLE_COLUMNS[table])
     for table in EXPOSED_TABLES
@@ -99,6 +99,18 @@ Columns:
 - average_item_price
 - average_freight
 - revenue_share_pct
+
+Table: category_monthly_analytics (one row per product category, purchase_month YYYY-MM, and customer_state)
+
+Columns:
+- product_category
+- product_category_name
+- purchase_month
+- customer_state
+- order_count
+- item_quantity
+- item_revenue
+- total_freight
 """
 
 PLANNER_PROMPT_TEMPLATE = """
@@ -134,9 +146,10 @@ REQUIRED JSON STRUCTURE:
 
 STRICT RULES:
 1. Return ONLY raw JSON (no Markdown fences, no prose).
-2. Choose "table": "category_analytics" for product-category questions
-   (such as revenue by category, top categories, items sold by category, or
-   category revenue share/contribution). Choose "table": "order_analytics" for
+2. Choose "table": "category_monthly_analytics" when a question asks about
+   product categories over time, by purchase_month, or by customer_state.
+   Choose "table": "category_analytics" for overall product-category
+   rankings, totals, or revenue share. Choose "table": "order_analytics" for
    order, status, customer state, delivery delay, payment, review, or
    time-trend questions.
 3. Never invent tables or columns outside the selected table's schema.

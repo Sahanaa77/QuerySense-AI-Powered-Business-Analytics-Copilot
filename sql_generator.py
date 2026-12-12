@@ -63,6 +63,18 @@ Columns:
 - average_item_price
 - average_freight
 - revenue_share_pct
+
+Table: category_monthly_analytics (one row per product category, purchase_month YYYY-MM, and customer_state)
+
+Columns:
+- product_category
+- product_category_name
+- purchase_month
+- customer_state
+- order_count
+- item_quantity
+- item_revenue
+- total_freight
 """
 
 PROMPT_TEMPLATE = """
@@ -82,8 +94,9 @@ STRICT RULES:
    data-modification statements.
 4. Never use SELECT *.
 5. Use order_analytics for order, status, customer state, delivery, payment,
-   review, or time-trend questions; use category_analytics for
-   product-category questions.
+   review, or order time-trend questions; use category_analytics for overall
+   product-category questions; use category_monthly_analytics for product
+   category trends by purchase_month or customer_state.
 6. Add LIMIT 100 unless the query already contains a LIMIT.
 7. For AVG calculations, exclude NULL values using
    WHERE column_name IS NOT NULL.

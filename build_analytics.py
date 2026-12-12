@@ -7,6 +7,7 @@ DATA_DIR = BASE_DIR / "data" / "processed"
 
 OUTPUT_FILE = DATA_DIR / "order_analytics.csv"
 CATEGORY_OUTPUT_FILE = DATA_DIR / "category_analytics.csv"
+CATEGORY_MONTHLY_OUTPUT_FILE = DATA_DIR / "category_monthly_analytics.csv"
 
 
 def load_csv(filename):
@@ -70,6 +71,85 @@ def build_category_analytics(items: pd.DataFrame, products: pd.DataFrame) -> pd.
     ).reset_index(drop=True)
 
     return category_analytics
+
+
+def build_category_monthly_analytics(
+    orders: pd.DataFrame,
+    customers: pd.DataFrame,
+    items: pd.DataFrame,
+    products: pd.DataFrame,
+) -> pd.DataFrame:
+    """Aggregate item-level sales by product category, purchase month, and customer state."""
+    order_lookup = orders[["order_id", "customer_id", "order_purchase_timestamp"]].copy()
+    order_lookup["purchase_month"] = (
+        pd.to_datetime(order_lookup["order_purchase_timestamp"], errors="coerce")
+        .dt.to_period("M")
+        .astype(str)
+    )
+    order_lookup.loc[order_lookup["purchase_month"] == "NaT", "purchase_month"] = "unknown"
+
+    customer_lookup = customers[["customer_id", "customer_state"]].copy()
+    customer_lookup["customer_state"] = customer_lookup["customer_state"].fillna("unknown")
+
+    order_geo = order_lookup.merge(
+        customer_lookup,
+        on="customer_id",
+        how="left",
+        validate="many_to_one",
+    )
+    order_geo["customer_state"] = order_geo["customer_state"].fillna("unknown")
+
+    product_lookup = products[
+        ["product_id", "product_category_name", "product_category_english"]
+    ].copy()
+    product_lookup["product_category_name"] = (
+        product_lookup["product_category_name"].fillna("unknown")
+    )
+    product_lookup["product_category"] = (
+        product_lookup["product_category_english"]
+        .fillna(product_lookup["product_category_name"])
+        .fillna("unknown")
+    )
+
+    merged = (
+        items.merge(
+            order_geo[["order_id", "purchase_month", "customer_state"]],
+            on="order_id",
+            how="left",
+            validate="many_to_one",
+        )
+        .merge(
+            product_lookup[["product_id", "product_category", "product_category_name"]],
+            on="product_id",
+            how="left",
+            validate="many_to_one",
+        )
+    )
+    merged["purchase_month"] = merged["purchase_month"].fillna("unknown")
+    merged["customer_state"] = merged["customer_state"].fillna("unknown")
+    merged["product_category_name"] = merged["product_category_name"].fillna("unknown")
+    merged["product_category"] = merged["product_category"].fillna("unknown")
+
+    monthly_cat = (
+        merged.groupby(
+            ["product_category", "purchase_month", "customer_state"],
+            as_index=False,
+        )
+        .agg(
+            product_category_name=("product_category_name", "first"),
+            order_count=("order_id", "nunique"),
+            item_quantity=("order_item_id", "count"),
+            item_revenue=("price", "sum"),
+            total_freight=("freight_value", "sum"),
+        )
+        .sort_values(
+            by=["purchase_month", "item_revenue", "product_category", "customer_state"],
+            ascending=[True, False, True, True],
+            kind="mergesort",
+        )
+        .reset_index(drop=True)
+    )
+    return monthly_cat
 
 
 def main():
@@ -200,6 +280,22 @@ def main():
         f"{abs(category_analytics['total_freight'].sum() - items['freight_value'].sum()) < 0.01}"
     )
     print("Saved:", CATEGORY_OUTPUT_FILE)
+
+    # 11. Build and validate monthly category-by-state analytics
+    category_monthly = build_category_monthly_analytics(
+        orders, customers, items, products
+    )
+    category_monthly.to_csv(CATEGORY_MONTHLY_OUTPUT_FILE, index=False)
+    print(f"\nCategory monthly rows: {len(category_monthly):,}")
+    print(
+        "Category monthly revenue matches category_analytics: "
+        f"{abs(category_monthly['item_revenue'].sum() - category_analytics['item_revenue'].sum()) < 0.01}"
+    )
+    print(
+        "Category monthly item_quantity matches category_analytics item_count: "
+        f"{int(category_monthly['item_quantity'].sum()) == int(category_analytics['item_count'].sum())}"
+    )
+    print("Saved:", CATEGORY_MONTHLY_OUTPUT_FILE)
     print("\n========== ANALYTICS BUILD COMPLETE ==========")
 
 

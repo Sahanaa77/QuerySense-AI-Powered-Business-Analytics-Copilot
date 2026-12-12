@@ -249,13 +249,19 @@ def build_bar_chart(chart_data: ChartData) -> go.Figure:
         texttemplate=text_template,
         textposition="outside",
         cliponaxis=False,
+        marker_color="#55B7F5",
     )
     fig.update_layout(
         height=chart_height,
         margin=dict(l=16, r=36, t=56, b=24),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
+        colorway=["#55B7F5", "#2DD4BF", "#60A5FA", "#94A3B8"],
+        font=dict(color="#F1F5F9"),
+        hoverlabel=dict(bgcolor="#151F2B", bordercolor="#1E293B", font_color="#F1F5F9"),
     )
+    fig.update_xaxes(gridcolor="rgba(148, 163, 184, 0.12)", tickfont=dict(color="#94A3B8"))
+    fig.update_yaxes(gridcolor="rgba(148, 163, 184, 0.12)", tickfont=dict(color="#94A3B8"))
 
     return fig
 
@@ -291,7 +297,12 @@ def _apply_common_layout(fig: go.Figure, height: int = 440) -> go.Figure:
         margin=dict(l=16, r=24, t=56, b=24),
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
+        colorway=["#55B7F5", "#2DD4BF", "#60A5FA", "#94A3B8"],
+        font=dict(color="#F1F5F9"),
+        hoverlabel=dict(bgcolor="#151F2B", bordercolor="#1E293B", font_color="#F1F5F9"),
     )
+    fig.update_xaxes(gridcolor="rgba(148, 163, 184, 0.12)", tickfont=dict(color="#94A3B8"))
+    fig.update_yaxes(gridcolor="rgba(148, 163, 184, 0.12)", tickfont=dict(color="#94A3B8"))
     return fig
 
 
@@ -504,6 +515,9 @@ def _build_multi_metric_bar_chart(
     return _apply_common_layout(fig, height=height)
 
 
+_MULTI_LINE_COLORS = ("#55B7F5", "#F59E0B", "#2DD4BF", "#94A3B8")
+
+
 def _build_multi_metric_line_chart(
     plot_df: pd.DataFrame,
     x_col: str,
@@ -543,6 +557,8 @@ def _build_multi_metric_line_chart(
                     y=plot_df[metric_cols[0]],
                     mode="lines+markers",
                     name=left_label,
+                    line=dict(color=_MULTI_LINE_COLORS[0], width=2.4),
+                    marker=dict(color=_MULTI_LINE_COLORS[0], size=6),
                     connectgaps=False,
                 ),
                 secondary_y=False,
@@ -553,6 +569,8 @@ def _build_multi_metric_line_chart(
                     y=plot_df[metric_cols[1]],
                     mode="lines+markers",
                     name=right_label,
+                    line=dict(color=_MULTI_LINE_COLORS[1], width=2.4),
+                    marker=dict(color=_MULTI_LINE_COLORS[1], size=6),
                     connectgaps=False,
                 ),
                 secondary_y=True,
@@ -579,12 +597,15 @@ def _build_multi_metric_line_chart(
         )
         for idx, metric_col in enumerate(metric_cols, start=1):
             legend_label = humanize_column_name(metric_col)
+            series_color = _MULTI_LINE_COLORS[(idx - 1) % len(_MULTI_LINE_COLORS)]
             fig.add_trace(
                 go.Scatter(
                     x=plot_df[x_col],
                     y=plot_df[metric_col],
                     mode="lines+markers",
                     name=legend_label,
+                    line=dict(color=series_color, width=2.4),
+                    marker=dict(color=series_color, size=6),
                     connectgaps=False,
                 ),
                 row=idx,
@@ -603,8 +624,9 @@ def _build_multi_metric_line_chart(
     # Shared axis multi-line chart.
     fig = go.Figure()
     all_non_negative = True
-    for metric_col in metric_cols:
+    for idx, metric_col in enumerate(metric_cols):
         legend_label = humanize_column_name(metric_col)
+        series_color = _MULTI_LINE_COLORS[idx % len(_MULTI_LINE_COLORS)]
         non_null = plot_df[metric_col].dropna()
         if not non_null.empty and not bool((non_null >= 0).all()):
             all_non_negative = False
@@ -614,6 +636,8 @@ def _build_multi_metric_line_chart(
                 y=plot_df[metric_col],
                 mode="lines+markers",
                 name=legend_label,
+                line=dict(color=series_color, width=2.4),
+                marker=dict(color=series_color, size=6),
                 connectgaps=False,
             )
         )
@@ -841,9 +865,11 @@ def build_chart(
     return None
 
 
-def make_chart_key(sql: str, display_df: pd.DataFrame) -> str:
+def make_chart_key(
+    sql: str, display_df: pd.DataFrame, question: str = ""
+) -> str:
     """Create a deterministic per-query widget key to prevent stale UI state."""
     values_json = display_df.to_json(orient="values", default_handler=str)
-    payload = f"{sql}|{list(display_df.columns)}|{values_json}"
+    payload = f"{question}|{sql}|{list(display_df.columns)}|{values_json}"
     digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()[:16]
     return f"ai_chart_{digest}"

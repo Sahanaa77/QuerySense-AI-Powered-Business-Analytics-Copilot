@@ -35,6 +35,11 @@ ALLOWED_TABLE_COLUMNS = {
         "item_revenue", "total_freight", "average_item_price",
         "average_freight", "revenue_share_pct",
     },
+    "category_monthly_analytics": {
+        "product_category", "product_category_name", "purchase_month",
+        "customer_state", "order_count", "item_quantity",
+        "item_revenue", "total_freight",
+    },
     "order_items": {
         "order_id", "order_item_id", "product_id", "seller_id",
         "shipping_limit_date", "price", "freight_value",

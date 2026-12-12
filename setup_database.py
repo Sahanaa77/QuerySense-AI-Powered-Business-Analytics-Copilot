@@ -19,6 +19,7 @@ tables = [
     "category_translation",
     "order_analytics",
     "category_analytics",
+    "category_monthly_analytics",
 ]
 
 for table in tables:

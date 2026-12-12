@@ -222,6 +222,40 @@ class TestResultPresenter(unittest.TestCase):
             ["Rio Grande do Sul (RS)", "Alagoas (AL)"],
         )
 
+    def test_two_series_line_chart_uses_distinct_contrasting_colors(self) -> None:
+        from visualization_agent import VisualizationDecision
+
+        df = pd.DataFrame(
+            {
+                "purchase_month": ["2018-06", "2018-07", "2018-08"],
+                "order_count": [6167, 6292, 6512],
+                "item_revenue": [865124.31, 895507.22, 854686.33],
+            }
+        )
+        decision = VisualizationDecision(
+            should_display=True,
+            chart_type="line",
+            x_column="purchase_month",
+            y_column="order_count",
+            y_columns=("order_count", "item_revenue"),
+            scale_mode="separate_axes",
+            title="Monthly Orders and Item Revenue",
+            x_title="Purchase Month",
+            y_title="Order Count",
+        )
+        fig = build_chart(decision, df)
+        self.assertIsNotNone(fig)
+        self.assertEqual(len(fig.data), 2)
+        c0 = fig.data[0].line.color
+        c1 = fig.data[1].line.color
+        self.assertIsNotNone(c0)
+        self.assertIsNotNone(c1)
+        self.assertNotEqual(c0, c1)
+        self.assertEqual(c0, "#55B7F5")
+        self.assertEqual(c1, "#F59E0B")
+        self.assertEqual(fig.data[0].name, "Order Count")
+        self.assertEqual(fig.data[1].name, "Item Revenue")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)
